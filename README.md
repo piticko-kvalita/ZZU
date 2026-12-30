@@ -38,6 +38,12 @@ Po stažení se ověří podpis údajů o vydání a otisk SHA-256 instalátoru.
 
 Ve školách s centrální správou zvolte **Vypnout kontrolu**. Tím zrušíte také případnou připravenou instalaci. Volba zůstane uložená v profilu Windows. Tlačítko **Zapnout kontrolu** spustí nové vyhledávání. Přenosná kopie bez instalačního souboru `zzu-instalace.txt` aktualizace nespouští.
 
+### Obnova po přerušení instalace
+
+Pokud se instalace přerušila například vypnutím počítače a ŽZU nejde otevřít, ponechte data ve složce `%LOCALAPPDATA%\ZZU`. Po ukončení ŽZU si tuto složku nejprve zkopírujte na bezpečné místo. Stáhněte [aktuální instalátor](https://github.com/piticko-kvalita/ZZU/releases/latest) a spusťte ho znovu ve stejném účtu Windows do původní složky programu. Není třeba mazat data ani předem odinstalovat ŽZU.
+
+Po dokončení otevřete ŽZU z nabídky Start. Zkontrolujte číslo verze, vybraný školní rok a poslední záznam ve Výkazech. Pokud se aplikace stále neotevře, obraťte se na správce školy.
+
 ## Ověření před první instalací pro správce
 
 Instalátor nemá podpis Windows Authenticode. Pokud už máte důvěryhodnou kopii zdrojového kódu s veřejným klíčem ŽZU, můžete instalační soubor ověřit bez jeho spuštění. Do jedné složky uložte instalátor a soubor **ZZU-aktualizace.bin** stejného vydání. V kořeni důvěryhodné kopie projektu spusťte pomocí Bun příkaz `bun tools/overit.ts 0.9.2 cesta-ke-složce`.

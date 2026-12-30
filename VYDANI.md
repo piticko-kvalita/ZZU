@@ -1,30 +1,24 @@
-## ŽZU 0.9.0 pro Windows x64
+## ŽZU 0.9.1 · Jedna instalace a další aktualizace automaticky
 
-[**Stáhnout český instalátor ŽZU**](https://github.com/piticko-kvalita/ZZU/releases/download/v0.9.0/ZZU-0.9.0-instalace-x64.exe) · [Návod a ukázky](https://github.com/piticko-kvalita/ZZU/blob/v0.9.0/README.md)
+**[Stáhnout instalátor pro Windows x64](https://github.com/piticko-kvalita/ZZU/releases/download/v0.9.1/ZZU-0.9.1-instalace-x64.exe)** · [Český návod](https://github.com/piticko-kvalita/ZZU/blob/v0.9.1/README.md#automatické-aktualizace)
 
-Zapište účast více tříd na jedné akci, sledujte roční cíle a připravte výkaz pro vedení školy. Ruční zápis funguje bez připojení. K vytvoření souboru XLSX nepotřebujete nainstalovaný Excel.
+**Používáte 0.9.0?** Zavřete ŽZU, zálohujte složku `%LOCALAPPDATA%\ZZU` a jednou spusťte instalátor 0.9.1 ve stejném účtu Windows. Starší verzi nemusíte odinstalovat. Po dokončení otevřete ŽZU z nabídky Start.
 
-![Ukázka zápisu účasti za dvě třídy](https://raw.githubusercontent.com/piticko-kvalita/ZZU/v0.9.0/docs/akce.png)
+![Přehled školy se stavem aktualizací v levé části okna](https://raw.githubusercontent.com/piticko-kvalita/ZZU/v0.9.1/docs/prehled.png)
 
-### Co se změnilo od verze 0.8
+### Jak získáte příští verzi
 
-- Český průvodce instalací přidá ŽZU do nabídky Start. Volitelně vytvoří i zástupce na ploše.
+1. Při spuštění ŽZU vyhledá na GitHubu nové stabilní vydání. Mezitím můžete normálně zapisovat účast.
 
-- Při změně třídy už nezmizí rozepsaný počet přítomných. Pokud jste zadali třeba „05“, stačí jej potvrdit jednou.
+2. ŽZU ověří podpis údajů o vydání a kontrolní součet staženého instalátoru. Vlevo uvidíte, až bude nová verze připravená.
 
-- Při zavírání okna nebo přepnutí školního roku se ŽZU zeptá na neuložené změny třídy.
+3. Uložte práci a zavřete aplikaci. Instalace proběhne automaticky bez dalšího průvodce. Před opětovným spuštěním ŽZU chvíli počkejte.
 
-- Před přepsáním existujícího datového souboru se uloží jedna předchozí verze s příponou `.bak`. [Jak obnovit data](https://github.com/piticko-kvalita/ZZU/blob/v0.9.0/README.md#obnova-dat)
+Bez připojení můžete dál pracovat. Kontrola se zopakuje při příštím spuštění. Pro školy s centrální správou je k dispozici volba **Vypnout kontrolu**.
 
-### Instalace a aktualizace
+### Soubory ke stažení
 
-Zavřete ŽZU a zálohujte složku `%LOCALAPPDATA%\ZZU`. Spusťte **ZZU-0.9.0-instalace-x64.exe** a po dokončení otevřete ŽZU z nabídky Start. Ve stejném profilu Windows máte přístup i k záznamům přenosné verze 0.8.
+Pro instalaci potřebujete pouze **ZZU-0.9.1-instalace-x64.exe**. Soubor **ZZU-aktualizace.bin** používá aplikace k ověření vydání. **SHA256.txt** obsahuje otisk pro ruční kontrolu.
 
-Instalátor není digitálně podepsaný. Soubor **SHA256.txt** obsahuje kontrolní součet pro ověření staženého instalátoru. Na školním zařízení dodržujte pravidla správce.
-
-### Co jsme ověřili
-
-Prošlo 21 testů aplikace a 9 testů doplňku. Při zkušební instalaci, aktualizaci a odinstalaci zůstala testovací data zachována.
-
-**EduPage je experimentální.** Doplněk prošel testy se zkušebními daty. Přístup přes skutečný učitelský účet zatím nebyl ověřen. Pokud škola potřebná data nezpřístupní, zadejte počty ručně.
+První instalátor nemá podpis Windows Authenticode. Podpis aktualizací ověřuje přímo ŽZU. Připojení k EduPage je nadále experimentální a nebylo ověřeno na skutečném školním účtu.
 

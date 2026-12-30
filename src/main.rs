@@ -418,6 +418,8 @@ impl App {
             .unwrap_or_default();
         if self.ui.text(12) != recorded && old >= 0 {
             self.ui.send(27, CB_SETCURSEL, old as usize);
+            self.ui.send(14, LB_SETCURSEL, usize::MAX);
+            self.ui.context_actions();
             return Err("Nejprve potvrďte počet přítomných nebo obnovte původní hodnotu.".into());
         }
         Ok(())
@@ -559,6 +561,7 @@ impl App {
                 let row = self.draft.iter_mut().find(|r| r.class_name == c.name);
                 let total = row.as_ref().map_or(c.total, |r| r.total);
                 zzu::summarize(&[(total, present)])?;
+                u.set(12, &present.to_string());
                 self.confirmed.remove(&c.name);
                 if let Some(r) = row {
                     r.present = present
@@ -827,7 +830,7 @@ unsafe fn create() -> Result<Window, String> {
         null_mut(),
     );
     if h.is_null() {
-        return Err(std::io::Error::last_os_error().to_string());
+        return Err("Nelze otevřít okno ŽZU.".into());
     }
     Ok(Window::new(h, scale))
 }
@@ -836,13 +839,14 @@ unsafe fn run() -> Result<(), String> {
     let dir =
         std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("Chybí složka profilu.")?)
             .join("ZZU");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir)
+        .map_err(|_| "Nelze otevřít složku dat ŽZU. Zkontrolujte oprávnění profilu Windows.")?;
     let lock = std::fs::File::options()
         .create(true)
         .truncate(false)
         .write(true)
         .open(dir.join("app.lock"))
-        .map_err(|e| e.to_string())?;
+        .map_err(|_| "Nelze otevřít složku dat ŽZU. Zkontrolujte oprávnění profilu Windows.")?;
     lock.try_lock()
         .map_err(|_| "ŽZU už je spuštěné. Přepněte do otevřeného okna.")?;
     let ui = create()?;
@@ -1094,8 +1098,9 @@ mod tests {
             a.act(27).unwrap();
             a.ui.set(12, "99");
             assert!(a.act(13).is_err());
-            a.ui.set(12, present);
+            a.ui.set(12, &format!("0{present}"));
             a.act(13).unwrap();
+            assert_eq!(a.ui.text(12), present);
         }
         assert!(a.ui.text(18).contains("49 z 54"));
         a.ui.set(9, "Prevence & bezpečí");
@@ -1170,7 +1175,9 @@ mod tests {
         assert!(b.act(27).is_err());
         assert_eq!(b.picked().unwrap().name, "6.A");
         assert_eq!(b.ui.text(12), "23");
+        b.ui.send(14, LB_SETCURSEL, 1);
         assert!(b.act(14).is_err());
+        assert!(b.ui.selected(14).is_err());
         b.ui.set(12, "25");
         assert!(!b.class_dirty());
         b.ui.set(3, "32");

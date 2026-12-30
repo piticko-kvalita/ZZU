@@ -95,7 +95,7 @@ impl Window {
         put!(
             0,
             "",
-            "Vyberte třídu pro úpravu počtů.",
+            "Nový název vytvoří další třídu.",
             246,
             567,
             380,

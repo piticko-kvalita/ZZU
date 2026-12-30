@@ -28,4 +28,3 @@ verify().catch(() => {
   console.error("Ověření selhalo. Instalátor nespouštějte. Zkontrolujte verzi a oba soubory.");
   process.exitCode = 1;
 });
-

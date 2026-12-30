@@ -1,4 +1,4 @@
-#define Ver "0.9.2"
+#define Ver "0.9.3"
 [Setup]
 AppId=piticko-kvalita.ZZU
 AppName=ŽZU

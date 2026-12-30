@@ -550,6 +550,6 @@ mod tests {
     #[test]
     #[ignore = "Ověří zveřejněný kanál na GitHubu, bez spuštění instalátoru."]
     fn published() {
-        assert_eq!(check("0.9.1", http::get).unwrap().unwrap().ver, CURRENT)
+        assert_eq!(check("0.9.2", http::get).unwrap().unwrap().ver, CURRENT)
     }
 }

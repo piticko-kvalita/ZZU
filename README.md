@@ -2,7 +2,7 @@
 
 Kolik žáků se zúčastnilo exkurze a kterým třídám ještě chybí akce do ročního cíle? V ŽZU zadáte počty za jednotlivé třídy a získáte přehled za celý školní rok. Ruční evidence funguje bez internetu a bez účtu. Pro vytvoření výkazu Excel nepotřebujete.
 
-**[Stáhnout ŽZU 0.9.0 pro Windows x64](https://github.com/piticko-kvalita/ZZU/releases/download/v0.9.0/ZZU-0.9.0-instalace-x64.exe)** · [Poznámky k vydání](https://github.com/piticko-kvalita/ZZU/releases/tag/v0.9.0) · [První akce](#první-akce) · [Obnova dat](#obnova-dat)
+**[Stáhnout ŽZU 0.9.1 pro Windows x64](https://github.com/piticko-kvalita/ZZU/releases/download/v0.9.1/ZZU-0.9.1-instalace-x64.exe)** · [Poznámky k vydání](https://github.com/piticko-kvalita/ZZU/releases/tag/v0.9.1) · [První akce](#první-akce) · [Obnova dat](#obnova-dat)
 
 ![Přehled školního roku se dvěma třídami a jednou akcí](docs/prehled.png)
 
@@ -10,9 +10,26 @@ Kolik žáků se zúčastnilo exkurze a kterým třídám ještě chybí akce do
 
 1. Zavřete starší verzi ŽZU. Při aktualizaci si nejprve zkopírujte složku `%LOCALAPPDATA%\ZZU` na bezpečné místo.
 
-2. Spusťte stažený soubor **ZZU-0.9.0-instalace-x64.exe**. Instalátor je v češtině a instaluje aplikaci do vašeho profilu. Soubor není digitálně podepsaný. Na školním počítači dodržujte pravidla správce.
+2. Spusťte stažený soubor **ZZU-0.9.1-instalace-x64.exe**. Instalátor je v češtině a instaluje aplikaci do vašeho profilu. Soubor není digitálně podepsaný. Na školním počítači dodržujte pravidla správce.
 
 3. Otevřete **ŽZU** z nabídky Start. Přenosná verze 0.8 používá ve stejném profilu stejnou složku dat. Při odinstalování zůstávají záznamy v počítači. Pokud jste si uložili přihlášení, před odinstalováním můžete v EduPage zvolit **Zapomenout účet**.
+
+## Automatické aktualizace
+
+**Z verze 0.9.0 přejděte jednou ručně.** Zavřete ji a spusťte instalátor 0.9.1 ve stejném účtu Windows. Předchozí verzi nemusíte odinstalovat.
+
+Při spuštění nainstalované aplikace ŽZU na pozadí zkontroluje nejnovější stabilní vydání na GitHubu. Stav a číslo verze najdete vlevo pod navigací. Kontrola neposílá údaje tříd ani přihlášení k EduPage. „Místní režim“ znamená, že ŽZU není připojené k EduPage.
+
+| Stav | Co bude dál |
+| --- | --- |
+| Máte aktuální verzi | Žádná akce není potřeba. |
+| Verze je připravena | Dokončete zápis a zavřete ŽZU. Instalace proběhne bez průvodce. Před novým spuštěním chvíli počkejte. |
+| Kontrola se nezdařila | Můžete dál pracovat bez sítě. Kontrola se zopakuje při příštím spuštění. |
+| Ověření selhalo | ŽZU odmítlo aktualizaci. Zůstává stávající verze. |
+
+Po stažení se ověří podpis údajů o vydání a otisk SHA-256 instalátoru. Při zavření před dokončením stahování se pokus odloží na další spuštění. Pokud zavření zrušíte, ŽZU zůstane otevřené a instalace počká.
+
+Ve školách s centrální správou zvolte **Vypnout kontrolu**. Tím zrušíte také případnou připravenou instalaci. Volba zůstane uložená v profilu Windows. Tlačítko **Zapnout kontrolu** spustí nové vyhledávání. Přenosná kopie bez instalačního souboru `zzu-instalace.txt` aktualizace nespouští.
 
 ## Ukázka jedné akce
 
@@ -132,4 +149,12 @@ Copy-Item target/release/zzu.exe target/release/ŽZU.exe -Force
 
 Po sestavení doplňku a hlavní aplikace zkopírujte nový soubor `target/release/zzu-edupage.exe` do kořene projektu. Jeho otisk SHA-256 musí odpovídat souboru `bridge/adapter.sha256` použitému při překladu ŽZU. V Inno Setup 6.7 s českým překladem zkompilujte `instalace.iss`. Instalátor vznikne ve složce `target/vydani`. Obsahuje i zdrojový kód adaptéru a knihovny edupage-api a texty licencí závislostí.
 
-Pro úplný test zkopírujte doplněk také do `target/debug/deps` a spusťte `cargo test --locked -- --include-ignored --test-threads=1`. Proměnná prostředí `ZZU_PREVIEW=1` navíc uloží do složky target snímky testovacích oken.
+Pro test doplňku zkopírujte jeho EXE také do `target/debug/deps` a spusťte `cargo test --locked packaged_adapter_offline -- --ignored`. Proměnná prostředí `ZZU_PREVIEW=1` navíc uloží do složky target snímky testovacích oken.
+
+## Vydání další verze
+
+1. Sjednoťte číslo verze v Cargo a v instalačním skriptu. Sestavte a otestujte aplikaci i instalátor.
+
+2. V původním podpisovém profilu Windows spusťte `cargo run --locked --example podpis`. Nástroj porovná verzi instalátoru s verzí projektu a ověří shodu veřejného klíče. Soukromý klíč zůstává v úložišti Windows. Ztráta přístupu ke klíči vyžaduje ruční přechod na nové vydání s novým veřejným klíčem.
+
+3. Spusťte `cargo test --locked signed_release -- --ignored`. Do stabilního vydání se značkou `vX.Y.Z` přiložte odpovídající `ZZU-X.Y.Z-instalace-x64.exe`, `ZZU-aktualizace.bin` a `SHA256.txt` ze složky `target/vydani`. Po zveřejnění ověřte stažení pomocí `cargo test --locked published -- --ignored`.

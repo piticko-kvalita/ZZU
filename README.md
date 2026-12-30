@@ -2,23 +2,35 @@
 
 Kolik žáků se zúčastnilo exkurze a kterým třídám ještě chybí akce do ročního cíle? V ŽZU zadáte počty za jednotlivé třídy a získáte přehled za celý školní rok. Ruční evidence funguje bez internetu a bez účtu. Pro vytvoření výkazu Excel nepotřebujete.
 
-**[Stáhnout ŽZU 0.9.2 pro Windows x64](https://github.com/piticko-kvalita/ZZU/releases/download/v0.9.2/ZZU-0.9.2-instalace-x64.exe)** · [Poznámky k vydání](https://github.com/piticko-kvalita/ZZU/releases/tag/v0.9.2) · [První akce](#první-akce) · [Obnova dat](#obnova-dat)
+**[Stáhnout ŽZU 0.9.3 pro Windows x64](https://github.com/piticko-kvalita/ZZU/releases/download/v0.9.3/ZZU-0.9.3-instalace-x64.exe)** · [Poznámky k vydání](https://github.com/piticko-kvalita/ZZU/releases/tag/v0.9.3) · [První akce](#první-akce) · [Obnova dat](#obnova-dat)
 
 ![Přehled školního roku se dvěma třídami a jednou akcí](docs/prehled.png)
+
+## Barevné motivy
+
+V horní části okna vedle školního roku vyberte **Motiv**. Vzhled se změní okamžitě i při rozepsané akci. K původnímu modrému provedení se vrátíte volbou **Klasika**.
+
+| Les | Levandule |
+| --- | --- |
+| ![Les se zelenou navigací](docs/les.png) | ![Levandule s fialovými prvky](docs/levandule.png) |
+| **Půlnoc** | **Kontrast** |
+| ![Půlnoc s tmavě modrým pozadím](docs/pulnoc.png) | ![Kontrast se žlutými prvky na černém pozadí](docs/kontrast.png) |
+
+Volba se ukládá do souboru `motiv.txt` ve složce dat vašeho profilu Windows. Styl výkazů pro Excel se nastavuje zvlášť v části **Výkazy**. Barvy systémových dialogů a instalátoru určuje Windows.
 
 ## Instalace
 
 1. Zavřete starší verzi ŽZU. Při aktualizaci si nejprve zkopírujte složku `%LOCALAPPDATA%\ZZU` na bezpečné místo.
 
-2. Před spuštěním může správce [ověřit původ a obsah instalátoru](#ověření-před-první-instalací-pro-správce). Spusťte stažený soubor **ZZU-0.9.2-instalace-x64.exe**. Instalátor je v češtině a instaluje aplikaci do vašeho profilu. Soubor není digitálně podepsaný. Na školním počítači dodržujte pravidla správce.
+2. Před spuštěním může správce [ověřit původ a obsah instalátoru](#ověření-před-první-instalací-pro-správce). Spusťte stažený soubor **ZZU-0.9.3-instalace-x64.exe**. Instalátor je v češtině a instaluje aplikaci do vašeho profilu. Soubor není digitálně podepsaný. Na školním počítači dodržujte pravidla správce.
 
 3. Otevřete **ŽZU** z nabídky Start. Přenosná verze 0.8 používá ve stejném profilu stejnou složku dat. Při odinstalování zůstávají záznamy v počítači. Pokud jste si uložili přihlášení, před odinstalováním můžete v EduPage zvolit **Zapomenout účet**.
 
 ## Automatické aktualizace
 
-**Máte 0.9.1?** Pokud je kontrola zapnutá, stačí otevřít aplikaci, počkat na oznámení o nové verzi, uložit práci a ŽZU zavřít. Při dalším spuštění uvidíte vlevo číslo nové verze.
+**Máte 0.9.1 nebo 0.9.2?** Pokud je kontrola zapnutá, stačí otevřít aplikaci, počkat na oznámení o nové verzi, uložit práci a ŽZU zavřít. Při dalším spuštění uvidíte vlevo číslo nové verze.
 
-**Z verze 0.9.0 přejděte jednou ručně.** Zavřete ji a spusťte instalátor 0.9.2 ve stejném účtu Windows. Předchozí verzi nemusíte odinstalovat.
+**Z verze 0.9.0 přejděte jednou ručně.** Zavřete ji a spusťte instalátor 0.9.3 ve stejném účtu Windows. Předchozí verzi nemusíte odinstalovat.
 
 Při spuštění nainstalované aplikace ŽZU na pozadí zkontroluje nejnovější stabilní vydání na GitHubu. Stav a číslo verze najdete vlevo pod navigací. Kontrola neposílá údaje tříd ani přihlášení k EduPage. „Místní režim“ znamená, že ŽZU není připojené k EduPage.
 
@@ -46,7 +58,7 @@ Po dokončení otevřete ŽZU z nabídky Start. Zkontrolujte číslo verze, vybr
 
 ## Ověření před první instalací pro správce
 
-Instalátor nemá podpis Windows Authenticode. Pokud už máte důvěryhodnou kopii zdrojového kódu s veřejným klíčem ŽZU, můžete instalační soubor ověřit bez jeho spuštění. Do jedné složky uložte instalátor a soubor **ZZU-aktualizace.bin** stejného vydání. V kořeni důvěryhodné kopie projektu spusťte pomocí Bun příkaz `bun tools/overit.ts 0.9.2 cesta-ke-složce`.
+Instalátor nemá podpis Windows Authenticode. Pokud už máte důvěryhodnou kopii zdrojového kódu s veřejným klíčem ŽZU, můžete instalační soubor ověřit bez jeho spuštění. Do jedné složky uložte instalátor a soubor **ZZU-aktualizace.bin** stejného vydání. V kořeni důvěryhodné kopie projektu spusťte pomocí Bun příkaz `bun tools/overit.ts 0.9.3 cesta-ke-složce`.
 
 Nástroj kontroluje podpis, verzi a otisk instalátoru. Při chybě instalaci zastavte. Ověřovací nástroj a klíč získané pouze ze stejného neověřeného zdroje jako instalátor samy nepotvrzují původ první instalace.
 

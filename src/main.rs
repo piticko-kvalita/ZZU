@@ -30,6 +30,8 @@ struct App {
     confirmed: std::collections::HashMap<String, (String, String)>,
     calendar: String,
     automatic: bool,
+    active_row: std::cell::Cell<isize>,
+    active_class: std::cell::Cell<isize>,
 }
 impl App {
     fn open(mut ui: Window, classes: Vec<Class>, events: Vec<Event>) -> Self {
@@ -58,6 +60,8 @@ impl App {
             confirmed: Default::default(),
             calendar: today(),
             automatic: true,
+            active_row: (-1).into(),
+            active_class: (-1).into(),
         };
         app.refresh();
         app.refresh_rows();
@@ -103,15 +107,7 @@ impl App {
             }
             return;
         }
-        let class_dirty = if let Ok(i) = self.ui.selected(7) {
-            self.class(i).is_ok_and(|c| {
-                self.ui.text(2) != c.name
-                    || self.ui.text(3) != c.total.to_string()
-                    || self.ui.text(4) != c.target.to_string()
-            })
-        } else {
-            !self.ui.text(2).is_empty() || !self.ui.text(3).is_empty() || self.ui.text(4) != "5"
-        };
+        let class_dirty = self.class_dirty();
         if !pristine || class_dirty {
             self.automatic = false;
             self.ui.set(
@@ -162,6 +158,7 @@ impl App {
     }
     fn refresh(&self) {
         let u = &self.ui;
+        self.active_row.set(-1);
         u.send(27, CB_RESETCONTENT, 0);
         for id in [7, 14, 22] {
             u.send(id, LB_SETHORIZONTALEXTENT, 0);
@@ -364,7 +361,9 @@ impl App {
         self.refresh_rows();
     }
     fn select(&self) -> Result<(), String> {
-        let c = self.class(self.ui.selected(7)?)?;
+        let index = self.ui.selected(7)?;
+        let c = self.class(index)?;
+        self.active_class.set(index as isize);
         let u = &self.ui;
 
         u.set(2, &c.name);
@@ -380,10 +379,47 @@ impl App {
     fn attendance(&self) -> Result<(), String> {
         let u = &self.ui;
         let c = self.picked()?;
+        self.active_row.set(u.send(27, CB_GETCURSEL, 0));
         self.update_action();
         let r = self.draft.iter().find(|r| r.class_name == c.name);
         u.set(11, &format!("Celkem {}", r.map_or(c.total, |r| r.total)));
         u.set(12, &r.map(|r| r.present.to_string()).unwrap_or_default());
+        Ok(())
+    }
+    fn class_dirty(&self) -> bool {
+        if let Ok(i) = usize::try_from(self.active_class.get()) {
+            self.class(i).is_ok_and(|c| {
+                self.ui.text(2) != c.name
+                    || self.ui.text(3) != c.total.to_string()
+                    || self.ui.text(4) != c.target.to_string()
+            })
+        } else {
+            !self.ui.text(2).is_empty() || !self.ui.text(3).is_empty() || self.ui.text(4) != "5"
+        }
+    }
+    fn discard_class(&self) -> bool {
+        !self.class_dirty()
+            || message(
+                self.ui.h,
+                "Zahodit neuložené změny třídy?",
+                MB_YESNO | MB_DEFBUTTON2,
+            ) == IDYES
+    }
+    fn discard_all(&self) -> bool {
+        self.discard_class() && self.discard()
+    }
+    fn guard_count(&self) -> Result<(), String> {
+        let old = self.active_row.get();
+        let recorded = usize::try_from(old)
+            .ok()
+            .and_then(|i| self.class(i).ok())
+            .and_then(|c| self.draft.iter().find(|r| r.class_name == c.name))
+            .map(|r| r.present.to_string())
+            .unwrap_or_default();
+        if self.ui.text(12) != recorded && old >= 0 {
+            self.ui.send(27, CB_SETCURSEL, old as usize);
+            return Err("Nejprve potvrďte počet přítomných nebo obnovte původní hodnotu.".into());
+        }
         Ok(())
     }
     fn discard(&self) -> bool {
@@ -425,12 +461,15 @@ impl App {
                 };
                 self.ui.page(page);
             }
-            27 => self.attendance()?,
+            27 => {
+                self.guard_count()?;
+                self.attendance()?;
+            }
             1 => {
                 if u.text(1).starts_with(&self.year.to_string()) {
                     return Ok(());
                 }
-                if !self.discard() {
+                if !self.discard_all() {
                     unsafe {
                         SendMessageW(
                             u.get(1),
@@ -501,12 +540,19 @@ impl App {
                 );
             }
             6 => {
+                self.active_class.set(-1);
                 u.send(7, LB_SETCURSEL, usize::MAX);
                 u.set(2, "");
                 u.set(3, "");
                 u.set(4, "5");
             }
-            7 => self.select()?,
+            7 => {
+                if self.discard_class() {
+                    self.select()?;
+                } else {
+                    u.send(7, LB_SETCURSEL, self.active_class.get() as usize);
+                }
+            }
             13 => {
                 let c = self.picked()?.clone();
                 let present = num(12)?;
@@ -526,6 +572,7 @@ impl App {
                 self.refresh_rows();
             }
             14 => {
+                self.guard_count()?;
                 u.context_actions();
                 let r = &self.draft[u.selected(14)?];
                 if let Some(i) = self
@@ -539,6 +586,7 @@ impl App {
                 }
             }
             15 => {
+                self.guard_count()?;
                 let removed = self.draft.remove(u.selected(14)?);
                 self.confirmed.remove(&removed.class_name);
                 self.refresh_rows();
@@ -596,8 +644,9 @@ impl App {
                     self.events.push(e);
                 }
                 self.clear();
+                let selected = self.active_class.get();
                 self.refresh();
-                self.act(6)?;
+                self.ui.send(7, LB_SETCURSEL, selected as usize);
                 self.headline();
                 self.ui.page(1);
                 self.ui.set(
@@ -693,6 +742,9 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize) -> isize {
                 STATE.with(|s| {
                     if let Ok(mut state) = s.try_borrow_mut() {
                         if let Some(app) = state.as_mut() {
+                            if id == 6 && !app.discard_class() {
+                                return;
+                            }
                             if let Err(err) = app.act(id) {
                                 app.ui.set(25, &err);
                             }
@@ -705,7 +757,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize) -> isize {
         WM_CLOSE => {
             if STATE.with(|s| {
                 s.try_borrow()
-                    .is_ok_and(|v| v.as_ref().is_none_or(App::discard))
+                    .is_ok_and(|v| v.as_ref().is_none_or(App::discard_all))
             }) {
                 DestroyWindow(h);
             }
@@ -1113,9 +1165,21 @@ mod tests {
         assert!(b.ui.text(18).contains("49 z 54"));
         assert_eq!(b.classes[0].total, 31);
         assert_eq!(b.ui.send(22, LB_GETCOUNT, 0), 1);
+        b.ui.set(12, "23");
+        b.ui.send(27, CB_SETCURSEL, 1);
+        assert!(b.act(27).is_err());
+        assert_eq!(b.picked().unwrap().name, "6.A");
+        assert_eq!(b.ui.text(12), "23");
+        assert!(b.act(14).is_err());
+        b.ui.set(12, "25");
+        assert!(!b.class_dirty());
+        b.ui.set(3, "32");
+        assert!(b.class_dirty());
         b.ui.set(9, "Upraveno");
         b.act(17).unwrap();
         assert_eq!(history::load().unwrap()[0].name, "Upraveno");
+        assert_eq!(b.ui.text(3), "32");
+        b.ui.set(3, "31");
         b.ui.send(1, CB_SETCURSEL, 0);
         b.act(1).unwrap();
         assert_eq!(b.ui.send(22, LB_GETCOUNT, 0), 0);

@@ -63,7 +63,7 @@ impl App {
         } else if e.busy {
             (3, "Připojuji…")
         } else {
-            (0, "Offline")
+            (0, "Místní režim")
         };
         unsafe {
             SetWindowLongPtrW(self.ui.get(114), GWLP_USERDATA, state);

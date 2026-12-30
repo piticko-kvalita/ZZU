@@ -405,6 +405,10 @@ impl App {
             return Err("Pro EduPage vyberte aktuální školní rok.".into());
         }
         if id == 107 {
+            self.guard_count()?;
+            if self.class_dirty() {
+                return Err("Nejprve uložte změny na stránce Třídy.".into());
+            }
             let rows: Vec<_> = self
                 .edu
                 .rows

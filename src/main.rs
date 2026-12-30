@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod aktualizace;
 mod edu;
 mod export;
 mod history;
@@ -21,6 +22,7 @@ use windows_sys::Win32::{
 thread_local! {static STATE:RefCell<Option<App>>=const{RefCell::new(None)};}
 struct App {
     ui: Window,
+    updates: aktualizace::Updates,
     classes: Vec<Class>,
     events: Vec<Event>,
     draft: Vec<Row>,
@@ -56,6 +58,7 @@ impl App {
             draft: vec![],
             year,
             editing: None,
+            updates: Default::default(),
             edu: edu::Edu::default(),
             confirmed: Default::default(),
             calendar: today(),
@@ -441,6 +444,7 @@ impl App {
         };
         u.set(25, "");
         match id {
+            133 => return self.updates.toggle(u),
             122..=126 => return self.review_action(id),
             103 | 104 | 107..=110 | 113 | 120 | 127 => return self.edu_action(id),
             49 => self.ui.page(5),
@@ -727,6 +731,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize) -> isize {
                     if let Some(app) = state.as_mut() {
                         app.calendar_tick(&today());
                         app.poll_edu();
+                        app.updates.poll(&app.ui);
                     }
                 }
             });
@@ -739,7 +744,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize) -> isize {
                 InvalidateRect(h, null(), 0);
             }
             if (matches!(id, 1 | 7 | 14 | 27 | 122) && code == 1)
-                || (matches!(id, 5 | 6 | 13 | 15 | 16 | 17 | 19 | 20 | 21 | 40..=49|103|104|107..=110|113|120|123..=127)
+                || (matches!(id, 5 | 6 | 13 | 15 | 16 | 17 | 19 | 20 | 21 | 40..=49|103|104|107..=110|113|120|123..=127|133)
                     && code == 0)
             {
                 STATE.with(|s| {
@@ -849,10 +854,29 @@ unsafe fn run() -> Result<(), String> {
         .map_err(|_| "Nelze otevřít složku dat ŽZU. Zkontrolujte oprávnění profilu Windows.")?;
     lock.try_lock()
         .map_err(|_| "ŽZU už je spuštěné. Přepněte do otevřeného okna.")?;
+    let mutex = windows_sys::Win32::System::Threading::CreateMutexW(
+        null(),
+        0,
+        wide("Local\\ZZU_piticko_kvalita_running").as_ptr(),
+    );
+    if mutex.is_null() {
+        return Err("Nelze zajistit bezpečné spuštění ŽZU.".into());
+    }
+    let setup = windows_sys::Win32::System::Threading::OpenMutexW(
+        0x00100000,
+        0,
+        wide("Local\\ZZU_piticko_kvalita_setup").as_ptr(),
+    );
+    if !setup.is_null() {
+        CloseHandle(setup);
+        CloseHandle(mutex);
+        return Err("Právě probíhá aktualizace ŽZU. Otevřete aplikaci za chvíli.".into());
+    }
     let ui = create()?;
     let h = ui.h;
     let mut app = App::open(ui, history::load_classes()?, history::load()?);
     app.init_account();
+    app.updates.start(&app.ui, &dir);
     if let Some((header, style)) = history::report()? {
         app.ui.set(23, &header);
         app.ui.send(24, CB_SETCURSEL, style.min(2));
@@ -878,6 +902,14 @@ unsafe fn run() -> Result<(), String> {
         if IsDialogMessageW(h, &msg) == 0 {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
+        }
+    }
+    CloseHandle(mutex);
+    if msg.message == WM_QUIT && IsWindow(h) == 0 {
+        if let Some(mut app) = STATE.with(|s| s.take()) {
+            app.updates.finish().map_err(|_| {
+                "Aktualizaci nelze spustit. ŽZU ji zkusí znovu při dalším spuštění."
+            })?;
         }
     }
     Ok(())
@@ -1062,6 +1094,7 @@ mod tests {
         std::env::set_var("LOCALAPPDATA", &dir);
         let mut a = App::open(unsafe { create().unwrap() }, vec![], vec![]);
         unsafe {
+            a.updates.preview(&a.ui);
             snapshot(a.ui.h, 9);
         }
         assert_eq!(a.ui.text(48), "Přidat třídu");
@@ -1127,6 +1160,7 @@ mod tests {
             history::load().unwrap(),
         );
         unsafe {
+            b.updates.preview(&b.ui);
             snapshot(b.ui.h, 10);
         }
         b.act(19).unwrap();

@@ -44,6 +44,19 @@ impl Window {
         put!(31, "", "Školní rok", 744, 28, 90, 22, 3);
         put!(1, "combo", "", 834, 20, 156, 240, 0);
         put!(25, "", "", 228, 638, 754, 30, 0);
+        put!(
+            130,
+            "",
+            concat!("ŽZU ", env!("CARGO_PKG_VERSION")),
+            24,
+            408,
+            152,
+            25,
+            4
+        );
+        put!(131, "", "Aktualizace", 24, 443, 156, 25, 4);
+        put!(132, "", "Přenosná verze", 24, 474, 152, 67, 3);
+        put!(133, "button", "O aktualizacích", 12, 548, 166, 40, 0);
         put!(114, "", "Místní režim", 45, 622, 135, 28, 3);
         page = 1;
         put!(53, "", "", 218, 85, 390, 40, 1);
@@ -316,7 +329,7 @@ pub unsafe fn static_color(dc: HDC, h: HWND) -> isize {
         },
     );
     let bg = match id {
-        114 => NAV,
+        114 | 130..=132 => NAV,
         25 | 30 | 31 => BG,
         _ => WHITE,
     };

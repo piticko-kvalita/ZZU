@@ -1,6 +1,31 @@
-# ŽZU – Žákovské zaznamenávání účasti
+# ŽZU · Evidence účasti na školních akcích
 
-Verze 0.8 pro Windows x64. Spusťte **ŽZU.exe**. Program nevyžaduje účet, síť ani instalaci Excelu pro vytvoření výkazu.
+Kolik žáků se zúčastnilo exkurze a kterým třídám ještě chybí akce do ročního cíle? V ŽZU zadáte počty za jednotlivé třídy a získáte přehled za celý školní rok. Ruční evidence funguje bez internetu a bez účtu. Pro vytvoření výkazu Excel nepotřebujete.
+
+**[Stáhnout ŽZU 0.9.0 pro Windows x64](https://github.com/piticko-kvalita/ZZU/releases/download/v0.9.0/ZZU-0.9.0-instalace-x64.exe)** · [Poznámky k vydání](https://github.com/piticko-kvalita/ZZU/releases/tag/v0.9.0) · [První akce](#první-akce) · [Obnova dat](#obnova-dat)
+
+![Přehled školního roku se dvěma třídami a jednou akcí](docs/prehled.png)
+
+## Instalace
+
+1. Zavřete starší verzi ŽZU. Při aktualizaci si nejprve zkopírujte složku `%LOCALAPPDATA%\ZZU` na bezpečné místo.
+
+2. Spusťte stažený soubor **ZZU-0.9.0-instalace-x64.exe**. Instalátor je v češtině a instaluje aplikaci do vašeho profilu. Soubor není digitálně podepsaný. Na školním počítači dodržujte pravidla správce.
+
+3. Otevřete **ŽZU** z nabídky Start. Přenosná verze 0.8 používá ve stejném profilu stejnou složku dat. Při odinstalování zůstávají záznamy v počítači. Pokud jste si uložili přihlášení, před odinstalováním můžete v EduPage zvolit **Zapomenout účet**.
+
+## Ukázka jedné akce
+
+Na akci *Prevence & bezpečí* přišlo 25 z 28 žáků 6.A a 24 z 26 žáků 6.B. Celkem je to **49 z 54 žáků (90,7 %)**. ŽZU sčítá žáky obou tříd, takže větší třída má při výpočtu odpovídající váhu.
+
+![Úprava akce a účast jednotlivých tříd](docs/akce.png)
+
+| [Nastavení tříd](docs/tridy.png) | [Historie a export](docs/vykazy.png) |
+| --- | --- |
+| ![Třídy a jejich cíle](docs/tridy.png) | ![Výkazy pro jednu akci a celý rok](docs/vykazy.png) |
+| Třída 6.A má dnes 31 žáků. Uložená akce dál počítá s tehdejšími 28. | Vyberte akci pro opravu nebo uložte výkaz ve formátu XLSX. |
+
+Všechny snímky používají smyšlené údaje. [Takto vypadá první spuštění.](docs/zacatek.png)
 
 ## Jak začít
 
@@ -17,6 +42,30 @@ Na přehledu vyberte **Přidat třídu** pro ruční nastavení nebo **Z EduPage
 - **Výkazy** obsahují historii, úpravy akcí a oba exporty do Excelu.
 
 - **EduPage** umožňuje zkontrolovat počty žáků před importem. Funkce je experimentální. Přístup reálného učitelského účtu ještě nebyl ověřen.
+
+## První akce
+
+1. Vyberte školní rok. Začíná 1. září a končí 31. srpna.
+
+2. Na stránce **Třídy** zadejte název třídy, počet žáků a roční cíl. Klikněte na **Uložit třídu**. Při stejném názvu ve stejném roce se upraví počty, při jiném názvu vznikne další třída.
+
+3. Na stránce **Akce** vyplňte název a datum akce. Volitelně připište vyučovací hodiny, třeba 2–4.
+
+4. V nabídce **Třída** vyberte třídu, zadejte počet přítomných a klikněte na **Přidat třídu**. Pro opravu vyberte řádek, upravte počet a zvolte **Změnit počet**. Opakujte pro další třídy. Výsledek se počítá ze součtu žáků.
+
+5. Klikněte na **Uložit akci**. Každé zapojené třídě se započítá jedna akce. Pro opravu zvolte záznam na stránce **Výkazy** a klikněte na **Upravit akci**. Úprava nahradí původní záznam.
+
+6. Na stránce **Výkazy** nastavte záhlaví a styl a vyberte výkaz pro akci nebo celý rok. Po úspěšném exportu se nastavení uloží. Roční součet počítá účasti, stejný žák se může započítat na více akcích.
+
+## Obnova dat
+
+Po ukončení ŽZU otevřete pomocí **Win + R** složku `%LOCALAPPDATA%\ZZU`. Před každým přepsáním existujícího souboru ŽZU vytvoří jednu kopii předchozí verze s příponou `.bak`. Při prvním uložení záloha ještě neexistuje. Každý soubor má vlastní zálohu na stejném disku. Pro ochranu před poruchou disku pravidelně kopírujte celou složku na jiné zabezpečené úložiště.
+
+1. Nechte aplikaci zavřenou a zkopírujte nejprve celou složku jinam. V Průzkumníku zapněte zobrazení přípon souborů.
+
+2. Pro návrat o jedno uložení zkopírujte například **events-v1.json.bak** z uložené kopie do pracovní složky pod názvem **events-v1.json**. Tím nahradíte aktuální historii akcí. Pro třídy použijte **classes-v1.json** a pro nastavení výkazů **report-v1.json**.
+
+3. Spusťte ŽZU a ověřte školní rok a poslední akci. Pokud soubor zálohy chybí, použijte vlastní dřívější kopii.
 
 ## Automatický školní rok
 
@@ -50,24 +99,6 @@ Při spuštění i po přechodu na 1. září sleduje aplikace datum Windows. P�
 
 Doplněk využívá pouze data dostupná přihlášenému účtu. V paměti drží seznam žáků po dobu relace a záznamy jednoho dne. Pro další dotazy je použije nejvýše pět minut od načtení. Odpojení ukončí relaci a vymaže náhled. Na některých školách nemusí učitelský účet zpřístupnit žákovskou docházku přes toto neoficiální rozhraní. Při nedostupných datech, nejednoznačných jménech nebo rozdílném počtu žáků zadejte účast ručně. Přístup reálné školy zatím nebyl ověřen.
 
-## První akce
-
-1. Vyberte školní rok. Začíná 1. září a končí 31. srpna.
-
-2. Na stránce **Třídy** zadejte název třídy, počet žáků a roční cíl. Klikněte na **Uložit třídu**. Při stejném názvu ve stejném roce se upraví počty, při jiném názvu vznikne další třída.
-
-3. Na stránce **Akce** vyplňte název a datum akce. Volitelně připište vyučovací hodiny, třeba 2–4.
-
-4. V nabídce **Třída** vyberte třídu, zadejte počet přítomných a klikněte na **Přidat třídu**. Pro opravu vyberte řádek, upravte počet a zvolte **Změnit počet**. Opakujte pro další třídy. Výsledek se počítá ze součtu žáků.
-
-5. Klikněte na **Uložit akci**. Každé zapojené třídě se započítá jedna akce. Pro opravu zvolte záznam na stránce **Výkazy** a klikněte na **Upravit akci**. Úprava nahradí původní záznam.
-
-6. Na stránce **Výkazy** nastavte záhlaví a styl a vyberte výkaz pro akci nebo celý rok. Po úspěšném exportu se nastavení uloží. Roční součet počítá účasti, stejný žák se může započítat na více akcích.
-
-## Data
-
-Soubory JSON jsou v `%LOCALAPPDATA%\ZZU` v profilu Windows. Pro ruční zálohu po zavření aplikace zkopírujte celou složku na zabezpečené místo. Staré akce si pamatují původní počty žáků. Změnu počtu v rozpracované akci promítnete odebráním a opětovným přidáním třídy. Verze 0.8 nemá automatické zálohy, síťovou synchronizaci ani instalátor.
-
 ## Vývoj
 
 Rust 1.90, Windows x64, Win32. Příkazy pro místní sestavení s dostupným GNU toolchainem a staženými závislostmi v PowerShellu.
@@ -97,11 +128,8 @@ cargo build --release --locked
 Copy-Item target/release/zzu.exe target/release/ŽZU.exe -Force
 ```
 
-## Návrh distribuce
+## Sestavení instalátoru
 
-Pro pilotní provoz doporučuji podepsaný MSIX a soubor .appinstaller na školním HTTPS serveru. Windows při spuštění zkontroluje aktualizaci nejvýše jednou za 24 hodin. Volby OnLaunch, HoursBetweenUpdateChecks=24, ShowPrompt=true a UpdateBlocksActivation=false umožní aktualizaci odložit. V offline škole správce předá stejný podepsaný MSIX místně. Před nasazením ověřit zásady školy, důvěryhodnost podpisu a dostupnost App Installeru.
+Po sestavení doplňku a hlavní aplikace zkopírujte nový soubor `target/release/zzu-edupage.exe` do kořene projektu. Jeho otisk SHA-256 musí odpovídat souboru `bridge/adapter.sha256` použitému při překladu ŽZU. V Inno Setup 6.7 s českým překladem zkompilujte `instalace.iss`. Instalátor vznikne ve složce `target/vydani`. Obsahuje i zdrojový kód adaptéru a knihovny edupage-api a texty licencí závislostí.
 
-Před přechodem z přenosné verze otestovat import původní složky dat do profilu balíčku, zálohu před migrací, upgrade se zachováním akcí a start bez internetu. Zachovat identitu balíčku a vydavatele. Kontrolní scénář zahrne odmítnutí balíčku s chybným podpisem a obnovu ze zálohy. Zatím se nic nepublikuje.
-
-[Microsoft – nastavení aktualizací](https://learn.microsoft.com/en-us/windows/msix/app-installer/update-settings) · [Microsoft – podepisování balíčků](https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview)
-
+Pro úplný test zkopírujte doplněk také do `target/debug/deps` a spusťte `cargo test --locked -- --include-ignored --test-threads=1`. Proměnná prostředí `ZZU_PREVIEW=1` navíc uloží do složky target snímky testovacích oken.

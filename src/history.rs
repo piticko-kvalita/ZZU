@@ -69,10 +69,14 @@ pub fn load_classes() -> Result<Vec<Class>, String> {
 
 fn load_at<T: DeserializeOwned>(dir: &Path, name: &str) -> Result<Vec<T>, String> {
     match fs::read(dir.join(name)) {
-        Ok(bytes) => serde_json::from_slice(&bytes)
-            .map_err(|e| format!("Soubor {name} má neplatný formát: {e}")),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
+            format!(
+                "Soubor {name} má neplatný formát na řádku {}. Zkontrolujte zálohu.",
+                e.line()
+            )
+        }),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
-        Err(e) => Err(format!("Soubor {name} nelze načíst: {e}")),
+        Err(_) => Err(format!("Soubor {name} nelze načíst. Ověřte oprávnění.")),
     }
 }
 
@@ -95,7 +99,7 @@ fn replace_at<T: DeserializeOwned + Serialize>(
 }
 
 fn lock_dir(dir: &Path) -> Result<File, String> {
-    let write_error = |e| format!("Data nelze uložit: {e}");
+    let write_error = |_| "Data nelze uložit. Ověřte oprávnění.".to_owned();
     fs::create_dir_all(dir).map_err(write_error)?;
     // Lock a separate file because the history file is replaced on each commit.
     let lock = File::options()
@@ -110,10 +114,21 @@ fn lock_dir(dir: &Path) -> Result<File, String> {
 }
 
 fn write_at<T: Serialize>(dir: &Path, name: &str, rows: &[T]) -> Result<(), String> {
-    let write_error = |e| format!("Soubor {name} nelze uložit: {e}");
-    let bytes =
-        serde_json::to_vec(rows).map_err(|e| format!("Data nelze převést do formátu JSON: {e}"))?;
-    let temp = dir.join(name).with_extension("tmp");
+    let write_error = |_| format!("Soubor {name} nelze uložit. Ověřte oprávnění a volné místo.");
+    let bytes = serde_json::to_vec(rows).map_err(|_| "Data nelze převést do formátu JSON.")?;
+    let path = dir.join(name);
+    if path.try_exists().map_err(write_error)? {
+        let backup = dir.join(format!("{name}.bak"));
+        let staged = backup.with_extension("bak.tmp");
+        fs::copy(&path, &staged).map_err(write_error)?;
+        File::options()
+            .write(true)
+            .open(&staged)
+            .and_then(|f| f.sync_all())
+            .map_err(write_error)?;
+        fs::rename(staged, backup).map_err(write_error)?;
+    }
+    let temp = path.with_extension("tmp");
     let mut file = File::create(&temp).map_err(write_error)?;
     file.write_all(&bytes).map_err(write_error)?;
     file.sync_all().map_err(write_error)?;
@@ -171,6 +186,10 @@ mod tests {
         assert!(append_at(&dir, &events[0]).is_err());
         assert!(replace_at(&dir, EVENTS, &events).is_err());
         assert_eq!(fs::read(path).unwrap(), b"[{");
+        assert_eq!(
+            load_at::<Event>(&dir, "events-v1.json.bak").unwrap(),
+            events
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 }

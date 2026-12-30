@@ -25,14 +25,15 @@ pub fn export(
     let bytes = zip(&files)?;
     // Keep an existing report intact if writing fails or Excel has it locked.
     let tmp = path.with_extension(format!("xlsx.{}.tmp", std::process::id()));
-    let mut file = std::fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
+    let mut file = std::fs::File::create_new(&tmp)
+        .map_err(|_| "Nelze vytvořit výkaz. Vyberte jinou složku.")?;
     let result = file.write_all(&bytes).and_then(|_| file.sync_all());
     drop(file);
     result
         .and_then(|_| std::fs::rename(&tmp, path))
-        .map_err(|e| {
+        .map_err(|_| {
             let _ = std::fs::remove_file(tmp);
-            format!("Výkaz nelze uložit. Zkontrolujte, zda není otevřený v Excelu. {e}")
+            "Výkaz nelze uložit. Zkontrolujte, zda není otevřený v Excelu.".to_owned()
         })
 }
 

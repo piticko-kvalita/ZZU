@@ -1,0 +1,16 @@
+/target/
+*.pdb
+*.xlsx
+/ŽZU.exe
+__pycache__/
+/zzu-edupage.exe
+/ŽZU-0.4*/
+/ŽZU-0.4*.zip
+/ŽZU-0.5*/
+/ŽZU-0.5*.zip
+/ŽZU-0.6*/
+/ŽZU-0.6*.zip
+/ŽZU-0.7*/
+/ŽZU-0.7*.zip
+/ŽZU-0.8*/
+/ŽZU-0.8*.zip

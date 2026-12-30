@@ -39,7 +39,7 @@ pub fn save_report(header: String, style: usize) -> Result<(), String> {
 }
 const CLASSES: &str = "classes-v1.json";
 
-fn directory() -> Result<PathBuf, String> {
+pub fn directory() -> Result<PathBuf, String> {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .filter(|root| root.is_absolute())

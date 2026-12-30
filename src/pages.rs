@@ -40,7 +40,13 @@ impl Window {
                 4
             );
         }
-        put!(30, "", "Přehled", 218, 16, 450, 44, 2);
+        put!(30, "", "Přehled", 218, 16, 280, 44, 2);
+        put!(136, "", "Motiv", 507, 28, 47, 22, 3);
+        put!(135, "combo", "", 557, 20, 164, 230, 0);
+        for p in crate::motiv::THEMES {
+            self.add(135, CB_ADDSTRING, p.name)
+        }
+        self.send(135, CB_SETCURSEL, crate::motiv::index());
         put!(31, "", "Školní rok", 744, 28, 90, 22, 3);
         put!(1, "combo", "", 834, 20, 156, 240, 0);
         put!(25, "", "", 228, 638, 754, 30, 0);
@@ -278,14 +284,6 @@ impl Window {
         }
     }
 }
-const NAV: u32 = 0xfaf8f6;
-const BG: u32 = 0xffffff;
-const INK: u32 = 0x39271b;
-const MUTED: u32 = 0x736151;
-const ACCENT: u32 = 0xac5715;
-const WASH: u32 = 0xffefdf;
-const LINE: u32 = 0xebe4de;
-const WHITE: u32 = 0xffffff;
 unsafe fn fill(dc: HDC, r: RECT, color: u32, radius: i32) {
     let b = CreateSolidBrush(color);
     let old = SelectObject(dc, b);
@@ -316,23 +314,24 @@ use windows_sys::Win32::UI::{
 };
 
 pub unsafe fn static_color(dc: HDC, h: HWND) -> isize {
+    let theme = crate::motiv::current();
     let id = GetDlgCtrlID(h);
     let font = SendMessageW(h, WM_GETFONT, 0, 0);
     let small = SendMessageW(GetDlgItem(GetParent(h), 31), WM_GETFONT, 0, 0);
     SetTextColor(
         dc,
         if id == 25 {
-            ACCENT
+            theme.accent
         } else if font == small || id == 11 {
-            MUTED
+            theme.muted
         } else {
-            INK
+            theme.ink
         },
     );
     let bg = match id {
-        114 | 130..=132 => NAV,
-        25 | 30 | 31 => BG,
-        _ => WHITE,
+        114 | 130..=132 => theme.nav,
+        25 | 30 | 31 | 136 | 50..=56 => theme.bg,
+        _ => theme.panel,
     };
     SetBkColor(dc, bg);
     SetDCBrushColor(dc, bg);
@@ -372,6 +371,7 @@ pub unsafe fn install_combo(h: HWND) {
     SetWindowSubclass(h, Some(combo), 1, 0);
 }
 unsafe extern "system" fn combo(h: HWND, m: u32, w: usize, l: isize, _: usize, _: usize) -> isize {
+    let theme = crate::motiv::current();
     match m {
         WM_PAINT | WM_PRINTCLIENT | WM_PRINT => {
             let mut ps = std::mem::zeroed();
@@ -386,17 +386,26 @@ unsafe extern "system" fn combo(h: HWND, m: u32, w: usize, l: isize, _: usize, _
                 && SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS as isize == 0;
             let enabled = IsWindowEnabled(h) != 0;
             let u = (r.bottom / 3).max(5);
-            fill(dc, r, WHITE, 0);
+            fill(
+                dc,
+                r,
+                if matches!(GetDlgCtrlID(h), 1 | 135) {
+                    theme.bg
+                } else {
+                    theme.panel
+                },
+                0,
+            );
             frame(
                 dc,
                 r,
-                if enabled { WHITE } else { NAV },
-                if focused { ACCENT } else { 0xded7d3 },
+                if enabled { theme.panel } else { theme.nav },
+                if focused { theme.accent } else { theme.border },
                 if focused { 2 } else { 1 },
             );
             let mut arrow = r;
             arrow.left = r.right - u * 3;
-            symbol(dc, arrow, "\u{e70d}", MUTED, u);
+            symbol(dc, arrow, "\u{e70d}", theme.muted, u);
             let mut buf = [0; 160];
             let n = GetWindowTextW(h, buf.as_mut_ptr(), 160);
             let title = if n == 0 {
@@ -406,8 +415,30 @@ unsafe extern "system" fn combo(h: HWND, m: u32, w: usize, l: isize, _: usize, _
             };
             let old = SelectObject(dc, SendMessageW(h, WM_GETFONT, 0, 0) as _);
             r.left += u;
+            if GetDlgCtrlID(h) == 135 {
+                let size = u.max(6);
+                let top = (r.bottom - size) / 2;
+                fill(
+                    dc,
+                    RECT {
+                        left: r.left,
+                        top,
+                        right: r.left + size,
+                        bottom: top + size,
+                    },
+                    theme.accent,
+                    size,
+                );
+                r.left += size + u / 2;
+            }
             r.right = arrow.left;
-            text(dc, r, &title, if n == 0 { MUTED } else { INK }, false);
+            text(
+                dc,
+                r,
+                &title,
+                if n == 0 { theme.muted } else { theme.ink },
+                false,
+            );
             SelectObject(dc, old);
             if m == WM_PAINT {
                 EndPaint(h, &ps);
@@ -434,6 +465,7 @@ unsafe extern "system" fn combo(h: HWND, m: u32, w: usize, l: isize, _: usize, _
     }
 }
 unsafe fn row(d: &DRAWITEMSTRUCT) {
+    let theme = crate::motiv::current();
     if d.itemID == u32::MAX {
         return;
     }
@@ -452,7 +484,7 @@ unsafe fn row(d: &DRAWITEMSTRUCT) {
     );
     let line = String::from_utf16_lossy(&buf[..len as usize]);
     let selected = d.itemState & ODS_SELECTED != 0;
-    fill(dc, r, if selected { WASH } else { WHITE }, 0);
+    fill(dc, r, if selected { theme.wash } else { theme.panel }, 0);
     let cols: &[i32] = match d.CtlID {
         122 => &[0, 30, 80, 100],
         14 => &[0, 25, 44, 64, 83, 100],
@@ -471,31 +503,32 @@ unsafe fn row(d: &DRAWITEMSTRUCT) {
             cell,
             value,
             if d.CtlID == 122 && i == 1 && value.starts_with("Změna") {
-                0x074b99
+                theme.warn
             } else if d.CtlID == 122 && i == 2 {
                 match *value {
-                    "Chybí" => 0x3730ad,
-                    "Ověřit" => 0x075485,
-                    _ => 0x526805,
+                    "Chybí" => theme.danger,
+                    "Ověřit" => theme.warn,
+                    _ => theme.success,
                 }
             } else if selected {
-                ACCENT
+                theme.accent
             } else if i == 0 || i == 1 {
-                INK
+                theme.ink
             } else {
-                MUTED
+                theme.muted
             },
             false,
         );
     }
     if d.itemState & ODS_FOCUS != 0 && d.itemState & ODS_NOFOCUSRECT == 0 {
-        let b = CreateSolidBrush(ACCENT);
+        let b = CreateSolidBrush(theme.accent);
         FrameRect(dc, &r, b);
         DeleteObject(b);
     }
     SelectObject(dc, old);
 }
 pub unsafe fn draw(h: HWND, l: LPARAM) {
+    let theme = crate::motiv::current();
     let d = &*(l as *const DRAWITEMSTRUCT);
     if d.CtlType == ODT_LISTBOX {
         return row(d);
@@ -514,47 +547,51 @@ pub unsafe fn draw(h: HWND, l: LPARAM) {
     let pressed = d.itemState & ODS_SELECTED != 0;
     let disabled = d.itemState & ODS_DISABLED != 0;
     let focus = d.itemState & ODS_FOCUS != 0 && d.itemState & ODS_NOFOCUSRECT == 0;
-    let surface = if nav { NAV } else { WHITE };
+    let surface = if nav || matches!(id, 133 | 134) {
+        theme.nav
+    } else if matches!(id, 48 | 49) {
+        theme.bg
+    } else {
+        theme.panel
+    };
 
     let bg = if disabled {
-        0xf6f4f3
+        theme.nav
     } else if pressed && primary {
-        0x80410f
-    } else if pressed {
-        0xf6dcc6
-    } else if active {
-        WASH
+        theme.pressed
+    } else if pressed || active {
+        theme.wash
     } else if id == 49 {
-        WHITE
+        theme.panel
     } else if id == 13 {
-        WASH
+        theme.wash
     } else if primary {
-        ACCENT
+        theme.accent
     } else {
         surface
     };
     let fg = if disabled {
-        0x978c83
+        theme.disabled
     } else if primary {
-        WHITE
+        theme.on_accent
     } else if active || id == 13 {
-        ACCENT
+        theme.accent
     } else if matches!(id, 15 | 113) {
-        0x5341aa
+        theme.danger
     } else {
-        INK
+        theme.ink
     };
     let border = if !nav && !primary && !disabled && !matches!(id, 13 | 15 | 16 | 44 | 45) {
-        0xdfd8d5
+        theme.border
     } else {
         bg
     };
 
     let edge = if focus {
         if primary {
-            INK
+            theme.ink
         } else {
-            ACCENT
+            theme.accent
         }
     } else {
         border
@@ -569,6 +606,7 @@ pub unsafe fn draw(h: HWND, l: LPARAM) {
 }
 
 pub unsafe fn paint(h: HWND, dc: HDC) {
+    let theme = crate::motiv::current();
     let mut bounds: RECT = std::mem::zeroed();
     GetClientRect(h, &mut bounds);
     let px = |v: i32| v * bounds.right / W;
@@ -578,26 +616,32 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
         right: px(x + w),
         bottom: px(y + b),
     };
-    fill(dc, bounds, BG, 0);
-    fill(dc, rect(0, 0, 190, H), NAV, 0);
-    let rule = |x, y, w| fill(dc, rect(x, y, w, 1), LINE, 0);
-    fill(dc, rect(189, 0, 1, H), LINE, 0);
+    fill(dc, bounds, theme.bg, 0);
+    fill(dc, rect(0, 0, 190, H), theme.nav, 0);
+    let rule = |x, y, w| fill(dc, rect(x, y, w, 1), theme.line, 0);
+    fill(dc, rect(189, 0, 1, H), theme.line, 0);
     let page = GetWindowLongPtrW(h, GWLP_USERDATA);
     if page != 1 {
-        fill(dc, rect(206, 79, 798, 554), LINE, px(14));
-        fill(dc, rect(207, 80, 796, 552), WHITE, px(13));
+        fill(dc, rect(206, 79, 798, 554), theme.line, px(14));
+        fill(dc, rect(207, 80, 796, 552), theme.panel, px(13));
     }
     let font = |id| SendMessageW(GetDlgItem(h, id), WM_GETFONT, 0, 0) as HGDIOBJ;
     let old = SelectObject(dc, font(40));
-    text(dc, rect(26, 19, 158, 36), "Evidence účasti", INK, false);
+    text(
+        dc,
+        rect(26, 19, 158, 36),
+        "Evidence účasti",
+        theme.ink,
+        false,
+    );
     SelectObject(dc, font(31));
     rule(20, 605, 149);
     let connection = GetWindowLongPtrW(GetDlgItem(h, 114), GWLP_USERDATA);
     let dot = match connection {
-        1 => 0x427b26,
-        2 => 0x137ed7,
-        3 => 0x906828,
-        _ => 0x818580,
+        1 => theme.success,
+        2 => theme.warn,
+        3 => theme.accent,
+        _ => theme.muted,
     };
     fill(dc, rect(22, 627, 12, 12), dot, px(12));
     let field = |id, x, y, w| {
@@ -605,19 +649,19 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
         frame(
             dc,
             rect(x, y, w, 38),
-            WHITE,
-            if focus { ACCENT } else { 0xded7d3 },
+            theme.panel,
+            if focus { theme.accent } else { theme.border },
             if focus { 2 } else { 1 },
         );
     };
     let headers = |x: i32, y: i32, width: i32, names: &[(&str, i32)]| {
-        fill(dc, rect(x, y, width, 32), NAV, 8);
+        fill(dc, rect(x, y, width, 32), theme.nav, 8);
         for (s, start) in names {
             text(
                 dc,
                 rect(x + width * start / 100 + 10, y, width / 4, 32),
                 s,
-                MUTED,
+                theme.muted,
                 false,
             );
         }
@@ -626,11 +670,11 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
         1 => {
             rule(216, 145, 776);
             for x in [474, 737] {
-                fill(dc, rect(x, 170, 1, 62), LINE, 0);
+                fill(dc, rect(x, 170, 1, 62), theme.line, 0);
             }
             for x in [216, 611] {
-                fill(dc, rect(x, 264, 381, 368), LINE, px(14));
-                fill(dc, rect(x + 1, 265, 379, 366), WHITE, px(13));
+                fill(dc, rect(x, 264, 381, 368), theme.line, px(14));
+                fill(dc, rect(x + 1, 265, 379, 366), theme.panel, px(13));
                 rule(x + 18, 315, 342);
             }
             for (list, x, title, sub, extra) in [
@@ -652,22 +696,26 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
                 let count = if list == 27 { CB_GETCOUNT } else { LB_GETCOUNT };
                 if SendMessageW(GetDlgItem(h, list), count, 0, 0) == 0 {
                     SelectObject(dc, font(40));
-                    text(dc, rect(x + 10, 426, 361, 26), title, INK, true);
+                    text(dc, rect(x + 10, 426, 361, 26), title, theme.ink, true);
                     SelectObject(dc, font(31));
-                    text(dc, rect(x + 10, 458, 361, 23), sub, MUTED, true);
-                    text(dc, rect(x + 10, 480, 361, 23), extra, MUTED, true);
+                    text(dc, rect(x + 10, 458, 361, 23), sub, theme.muted, true);
+                    text(dc, rect(x + 10, 480, 361, 23), extra, theme.muted, true);
                 }
             }
             for i in 0..5 {
                 let v = GetWindowLongPtrW(GetDlgItem(h, 60 + i), GWLP_USERDATA) as i32;
                 if v > 0 {
                     let y = 360 + i * 59;
-                    fill(dc, rect(236, y, 330, 6), LINE, 6);
+                    fill(dc, rect(236, y, 330, 6), theme.track, 6);
                     if v > 1 {
                         fill(
                             dc,
                             rect(236, y, 330 * (v - 1) / 100, 6),
-                            if v == 101 { ACCENT } else { 0xe49e60 },
+                            if v == 101 {
+                                theme.accent
+                            } else {
+                                theme.progress
+                            },
                             6,
                         );
                     }
@@ -696,7 +744,7 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
                 );
             } else {
                 let empty = SendMessageW(GetDlgItem(h, 27), CB_GETCOUNT, 0, 0) == 0;
-                fill(dc, rect(228, 360, 754, 169), NAV, 14);
+                fill(dc, rect(228, 360, 754, 169), theme.nav, 14);
                 SelectObject(dc, font(40));
                 text(
                     dc,
@@ -706,7 +754,7 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
                     } else {
                         "Zatím není přidaná žádná třída"
                     },
-                    INK,
+                    theme.ink,
                     true,
                 );
                 SelectObject(dc, font(31));
@@ -718,7 +766,7 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
                     } else {
                         "Vyberte třídu a zadejte počet přítomných žáků."
                     },
-                    MUTED,
+                    theme.muted,
                     true,
                 );
             }
@@ -730,7 +778,7 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
                 392,
                 &[("Třída", 0), ("Počet", 27), ("Cíl", 52), ("Stav", 70)],
             );
-            fill(dc, rect(658, 120, 1, 480), LINE, 0);
+            fill(dc, rect(658, 120, 1, 480), theme.line, 0);
             for (i, y) in [210, 300, 390].into_iter().enumerate() {
                 field(2 + i as i32, 685, y - 9, 276);
             }
@@ -748,7 +796,7 @@ pub unsafe fn paint(h: HWND, dc: HDC) {
             for (id, y) in [(100, 161), (101, 229), (102, 297), (105, 435)] {
                 field(id, 228, y, 276);
             }
-            fill(dc, rect(527, 104, 1, 466), LINE, 0);
+            fill(dc, rect(527, 104, 1, 466), theme.line, 0);
             rule(531, 582, 451);
         }
         4 => {

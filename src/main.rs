@@ -4,6 +4,7 @@ mod edu;
 mod export;
 mod history;
 mod model;
+mod motiv;
 mod native;
 mod pages;
 use history::{Class, Event, Row};
@@ -442,6 +443,9 @@ impl App {
                 .parse::<u32>()
                 .map_err(|_| "Zadejte celé nezáporné číslo.".to_string())
         };
+        if id == 135 {
+            return motiv::select(u, &history::directory()?);
+        }
         u.set(25, "");
         match id {
             133 => return self.updates.toggle(u),
@@ -744,7 +748,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize) -> isize {
             if matches!(code, 0x100 | 0x200) {
                 InvalidateRect(h, null(), 0);
             }
-            if (matches!(id, 1 | 7 | 14 | 27 | 122) && code == 1)
+            if (matches!(id, 1 | 7 | 14 | 27 | 122 | 135) && code == 1)
                 || (matches!(id, 5 | 6 | 13 | 15 | 16 | 17 | 19 | 20 | 21 | 40..=49|103|104|107..=110|113|120|123..=127|133|134)
                     && code == 0)
             {
@@ -776,7 +780,10 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize) -> isize {
             PostQuitMessage(0);
             0
         }
-        WM_CTLCOLORBTN if GetDlgCtrlID(l as HWND) == 112 => GetStockObject(WHITE_BRUSH) as isize,
+        WM_CTLCOLORBTN if GetDlgCtrlID(l as HWND) == 112 => {
+            pages::static_color(w as HDC, l as HWND)
+        }
+        WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX => pages::static_color(w as HDC, l as HWND),
         WM_CTLCOLORSTATIC => pages::static_color(w as HDC, l as HWND),
         WM_DRAWITEM if w != 0 => {
             pages::draw(h, l);
@@ -870,6 +877,7 @@ unsafe fn run() -> Result<(), String> {
         CloseHandle(mutex);
         return Err("Právě probíhá aktualizace ŽZU. Otevřete aplikaci za chvíli.".into());
     }
+    motiv::restore(&dir);
     let ui = create()?;
     let h = ui.h;
     let mut app = App::open(ui, history::load_classes()?, history::load()?);
@@ -1161,6 +1169,20 @@ mod tests {
             b.updates.preview(&b.ui);
             snapshot(b.ui.h, 10);
         }
+        for i in [1, 2, 3, 4, 0] {
+            b.ui.send(135, CB_SETCURSEL, i);
+            let hwnd = b.ui.h;
+            let selector = b.ui.get(135);
+            STATE.with(|s| s.replace(Some(b)));
+            unsafe {
+                SendMessageW(hwnd, WM_COMMAND, 135 | (1 << 16), selector as isize);
+            }
+            b = STATE.with(|s| s.take().unwrap());
+            assert_eq!(motiv::index(), i);
+            unsafe {
+                snapshot(b.ui.h, 20 + i as i32);
+            }
+        }
         b.act(19).unwrap();
         assert_eq!(b.ui.text(9), "Prevence & bezpečí");
         assert_eq!(b.ui.text(26), "2–4");
@@ -1181,6 +1203,13 @@ mod tests {
             }
             unsafe {
                 snapshot(b.ui.h, if page == 5 { 7 } else { page });
+                if std::env::var_os("ZZU_PREVIEW").is_some() {
+                    for i in [3, 4, 0] {
+                        b.ui.send(135, CB_SETCURSEL, i);
+                        b.act(135).unwrap();
+                        snapshot(b.ui.h, 40 + i as i32 * 10 + page);
+                    }
+                }
             }
         }
         assert_eq!(b.ui.text(9), "Prevence & bezpečí");
@@ -1203,6 +1232,38 @@ mod tests {
         assert_eq!(b.classes[0].total, 31);
         assert_eq!(b.ui.send(22, LB_GETCOUNT, 0), 1);
         b.ui.set(12, "23");
+        let path = history::directory().unwrap();
+        let school_year = b.ui.text(1);
+        b.ui.set(25, "Zkontrolujte účast.");
+        for i in [1, 2, 3, 4, 0] {
+            b.ui.send(135, CB_SETCURSEL, i);
+            b.act(135).unwrap();
+            assert_eq!(b.ui.text(12), "23");
+            assert_eq!(b.ui.text(9), "Prevence & bezpečí");
+            assert_eq!(b.ui.text(1), school_year);
+            assert_eq!(b.ui.text(135), motiv::THEMES[i].name);
+            assert_eq!(b.ui.text(25), "Zkontrolujte účast.");
+            assert_eq!(b.ui.text(30), "Akce");
+            motiv::restore(&dir);
+            assert_eq!(motiv::index(), 0);
+            motiv::restore(&path);
+            assert_eq!(motiv::index(), i);
+            let restored = App::open(unsafe { create().unwrap() }, vec![], vec![]);
+            assert_eq!(restored.ui.text(135), motiv::THEMES[i].name);
+            unsafe {
+                DestroyWindow(restored.ui.h);
+            }
+            if i != 0 {
+                b.ui.set(12, "25");
+                unsafe {
+                    snapshot(b.ui.h, 30 + i as i32);
+                }
+                b.ui.set(12, "23");
+            }
+        }
+        std::fs::write(path.join("motiv.txt"), "neznámý").unwrap();
+        motiv::restore(&path);
+        assert_eq!(motiv::index(), 0);
         b.ui.send(27, CB_SETCURSEL, 1);
         assert!(b.act(27).is_err());
         assert_eq!(b.picked().unwrap().name, "6.A");

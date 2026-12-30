@@ -321,6 +321,17 @@ mod tests {
         assert!(a.draft.is_empty());
         unsafe {
             crate::tests::snapshot(a.ui.h, 8);
+            if std::env::var_os("ZZU_PREVIEW").is_some() {
+                let dir =
+                    std::env::temp_dir().join(format!("ZZU-test-vzhled-{}", std::process::id()));
+                std::fs::create_dir(&dir).unwrap();
+                for i in [3, 4, 0] {
+                    a.ui.send(135, CB_SETCURSEL, i);
+                    crate::motiv::select(&a.ui, &dir).unwrap();
+                    crate::tests::snapshot(a.ui.h, 46 + i as i32 * 10);
+                }
+                std::fs::remove_dir_all(dir).unwrap();
+            }
         }
         a.act(123).unwrap();
         assert_eq!(a.ui.selected(122).unwrap(), 1);

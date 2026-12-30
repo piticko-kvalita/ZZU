@@ -49,13 +49,14 @@ impl Window {
             "",
             concat!("ŽZU ", env!("CARGO_PKG_VERSION")),
             24,
-            408,
+            363,
             152,
             25,
             4
         );
-        put!(131, "", "Aktualizace", 24, 443, 156, 25, 4);
-        put!(132, "", "Přenosná verze", 24, 474, 152, 67, 3);
+        put!(131, "", "Aktualizace", 24, 397, 156, 25, 4);
+        put!(132, "", "Přenosná verze", 24, 427, 152, 72, 3);
+        put!(134, "button", "Zkontrolovat", 12, 500, 166, 40, 0);
         put!(133, "button", "O aktualizacích", 12, 548, 166, 40, 0);
         put!(114, "", "Místní režim", 45, 622, 135, 28, 3);
         page = 1;

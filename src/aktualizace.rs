@@ -17,7 +17,73 @@ const DISABLED: &str = "bez-aktualizaci";
 const FEED: &str = "latest/download/ZZU-aktualizace.bin";
 const LIMIT: usize = 96 * 1024 * 1024;
 const OFFLINE: &str = "Kontrola se nezdařila. Zkusím to při příštím spuštění.";
-const INVALID: &str = "Ověření selhalo.";
+const INVALID: &str = "Ověření selhalo. Zůstává stávající verze.";
+const FAILED: &str = "Aktualizace se nezdařila. Můžete dál pracovat.";
+fn setup_mutex() -> bool {
+    unsafe {
+        let handle = windows_sys::Win32::System::Threading::OpenMutexW(
+            0x00100000,
+            0,
+            windows_sys::core::w!("Local\\ZZU_piticko_kvalita_setup"),
+        );
+        if handle.is_null() {
+            return false;
+        }
+        windows_sys::Win32::Foundation::CloseHandle(handle);
+        true
+    }
+}
+fn creation_time(handle: windows_sys::Win32::Foundation::HANDLE) -> Option<u64> {
+    use windows_sys::Win32::{Foundation::FILETIME, System::Threading::GetProcessTimes};
+    let [mut created, mut exit, mut kernel, mut user] = [FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    }; 4];
+    let ok = unsafe { GetProcessTimes(handle, &mut created, &mut exit, &mut kernel, &mut user) };
+    (ok != 0)
+        .then_some((u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime))
+}
+// PID pokrývá dobu mezi spuštěním instalátoru a vznikem jeho mutexu.
+pub fn installing(data: &Path) -> bool {
+    if setup_mutex() {
+        return true;
+    }
+    let pid_path = data.join("aktualizace/instalace.pid");
+    let Ok(meta) = fs::metadata(&pid_path) else {
+        return false;
+    };
+    if meta
+        .modified()
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_none_or(|age| age.as_secs() >= 180)
+    {
+        return false;
+    }
+    let Some((pid, created)) = fs::read_to_string(pid_path).ok().and_then(|s| {
+        let (pid, stamp) = s.split_once(' ')?;
+        Some((pid.parse::<u32>().ok()?, stamp.parse::<u64>().ok()?))
+    }) else {
+        return false;
+    };
+    unsafe {
+        use windows_sys::Win32::{Foundation::*, System::Threading::*};
+        let process = OpenProcess(0x00100000 | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() {
+            return false;
+        }
+        let active = creation_time(process) == Some(created)
+            && WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+        CloseHandle(process);
+        active
+    }
+}
+fn retry_enabled(ui: &Window, enabled: bool) {
+    unsafe {
+        windows_sys::Win32::UI::Input::KeyboardAndMouse::EnableWindow(ui.get(134), enabled as i32);
+    }
+}
+
 const OFF: &str = "Aktualizace vypnuté";
 fn version(v: &str) -> Option<[u32; 3]> {
     let mut nums = [0; 3];
@@ -175,6 +241,7 @@ impl Updates {
         work: impl FnOnce() -> Check + Send + 'static,
     ) {
         if !app.join("zzu-instalace.txt").is_file() {
+            retry_enabled(ui, false);
             return;
         }
         let dir = data.join("aktualizace");
@@ -191,6 +258,8 @@ impl Updates {
         self.refresh(ui, work)
     }
     fn refresh(&mut self, ui: &Window, work: impl FnOnce() -> Check + Send + 'static) {
+        retry_enabled(ui, false);
+        ui.set(134, "Zkontrolovat");
         self.ready = None;
         self.rx = None;
         if !self.enabled {
@@ -215,6 +284,11 @@ impl Updates {
                 let _ = tx.send(work());
             });
     }
+    pub fn retry(&mut self, ui: &Window) {
+        if self.enabled && self.rx.is_none() && self.ready.is_none() {
+            self.refresh(ui, || check(CURRENT, http::get));
+        }
+    }
     pub fn toggle(&mut self, ui: &Window) -> Result<(), String> {
         let Some((dir, _)) = &self.paths else {
             return Err("Automatické aktualizace vyžadují instalaci ŽZU.".into());
@@ -238,6 +312,15 @@ impl Updates {
             Ok(r) => r,
         };
         self.rx = None;
+        retry_enabled(ui, !matches!(result, Ok(Some(_))));
+        ui.set(
+            134,
+            if result.is_err() {
+                "Zkusit znovu"
+            } else {
+                "Zkontrolovat"
+            },
+        );
         match result {
             Ok(Some(pkg)) => {
                 ui.set(
@@ -249,8 +332,8 @@ impl Updates {
             Ok(None) => ui.set(132, "Máte aktuální verzi."),
             Err(s) => ui.set(
                 132,
-                if self.previous_failed {
-                    "Aktualizace nebyla dokončena."
+                if self.previous_failed && s == OFFLINE {
+                    FAILED
                 } else {
                     s
                 },
@@ -267,7 +350,12 @@ impl Updates {
             if self.enabled && !dir.join(DISABLED).try_exists()? {
                 fs::create_dir_all(dir)?;
                 fs::write(dir.join("cil.txt"), &pkg.ver)?;
-                return pkg.launch(dir, app).map(Some);
+                let child = pkg.launch(dir, app)?;
+                use std::os::windows::io::AsRawHandle;
+                if let Some(stamp) = creation_time(child.as_raw_handle()) {
+                    let _ = fs::write(dir.join("instalace.pid"), format!("{} {stamp}", child.id()));
+                }
+                return Ok(Some(child));
             }
         }
         Ok(None)
@@ -301,6 +389,21 @@ mod tests {
         u.configure(ui, &root, &root, || Err(OFFLINE));
         wait(u, ui);
         assert_eq!(ui.text(132), OFFLINE);
+        assert_eq!(ui.text(134), "Zkusit znovu");
+        u.previous_failed = true;
+        u.refresh(ui, || Err(OFFLINE));
+        wait(u, ui);
+        assert_eq!(ui.text(132), FAILED);
+        unsafe {
+            crate::tests::snapshot(ui.h, 12);
+        }
+        u.refresh(ui, || Err(INVALID));
+        wait(u, ui);
+        assert_eq!(ui.text(132), INVALID);
+        u.refresh(ui, || Ok(None));
+        wait(u, ui);
+        assert_eq!(ui.text(132), "Máte aktuální verzi.");
+        assert_eq!(ui.text(134), "Zkontrolovat");
         u.configure(ui, &root, &root, || {
             Ok(Some(Package {
                 ver: "1.2.3".into(),
@@ -310,6 +413,9 @@ mod tests {
         });
         wait(u, ui);
         assert!(ui.text(132).contains("po zavření"));
+        unsafe {
+            crate::tests::snapshot(ui.h, 13);
+        }
         u.toggle(ui).unwrap();
         assert!(u.finish().unwrap().is_none());
         u.configure(ui, &root, &root, || panic!());
@@ -328,27 +434,66 @@ mod tests {
         let root = std::env::current_dir()
             .unwrap()
             .join("target")
-            .join("prechod-091");
+            .join("prechod-092");
         assert_eq!(std::env::var_os("LOCALAPPDATA").unwrap(), root.as_os_str());
         let app_dir = root.join("Programs/ZZU");
         let data = root.join("ZZU");
         let ver = fs::read_to_string(data.join("zkouska.txt")).unwrap();
-        assert_eq!(ver, "test-091");
+        assert_eq!(ver, "test-092");
         let mut app = crate::App::open(unsafe { crate::create().unwrap() }, vec![], vec![]);
         let u = &mut app.updates;
         let ui = &app.ui;
         u.configure(ui, &data, &app_dir, || {
-            check("0.9.0", |s, _| {
+            check("0.9.1", |s, _| {
                 fs::read(Path::new("target/vydani").join(s.rsplit('/').next().unwrap())).ok()
             })
         });
         wait(u, ui);
         assert_eq!(u.ready.as_ref().unwrap().ver, CURRENT);
-        assert!(u.finish().unwrap().unwrap().wait().unwrap().success());
+        let mut child = u.finish().unwrap().unwrap();
+        let immediately = installing(&data);
+        let mut observed = false;
+        while child.try_wait().unwrap().is_none() {
+            let held = unsafe {
+                windows_sys::Win32::System::Threading::OpenMutexW(
+                    0x00100000,
+                    0,
+                    windows_sys::core::w!("Local\\ZZU_piticko_kvalita_setup"),
+                )
+            };
+            if !held.is_null() {
+                observed = true;
+                let blocked = unsafe { crate::run() };
+                unsafe {
+                    windows_sys::Win32::Foundation::CloseHandle(held);
+                }
+                assert!(blocked.unwrap_err().contains("aktualizace ŽZU"));
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(child.wait().unwrap().success());
+        assert!(immediately && observed);
+        assert!(!installing(&data));
         u.configure(ui, &data, &app_dir, || Ok(None));
         wait(u, ui);
         assert_eq!(ui.text(132), "Máte aktuální verzi.");
         assert!(!data.join("aktualizace/cil.txt").exists());
+    }
+    #[test]
+    fn recycled_pid() {
+        let root = std::env::temp_dir().join(format!("ZZU-test-pid-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        fs::create_dir(root.join("aktualizace")).unwrap();
+        let path = root.join("aktualizace/instalace.pid");
+        let created =
+            creation_time(unsafe { windows_sys::Win32::System::Threading::GetCurrentProcess() })
+                .unwrap();
+        for (stamp, expected) in [(created, true), (created - 1, false)] {
+            fs::write(&path, format!("{} {stamp}", std::process::id())).unwrap();
+            assert_eq!(installing(&root), expected);
+        }
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn versions() {
@@ -381,7 +526,7 @@ mod tests {
         let dir = Path::new("target/vydani");
         let feed = fs::read(dir.join("ZZU-aktualizace.bin")).unwrap();
         let local = |s: &str, _| fs::read(dir.join(s.rsplit('/').next().unwrap())).ok();
-        let pkg = check("0.9.0", local).unwrap().unwrap();
+        let pkg = check("0.9.1", local).unwrap().unwrap();
         assert_eq!(pkg.ver, CURRENT);
         assert!(check(CURRENT, local).unwrap().is_none());
         assert!(check("10.0.0", local).unwrap().is_none());
@@ -389,12 +534,12 @@ mod tests {
             let mut bad = feed.clone();
             bad[i] ^= 1;
             assert!(matches!(
-                check("0.9.0", |_, _| Some(bad.clone())),
+                check("0.9.1", |_, _| Some(bad.clone())),
                 Err(INVALID)
             ));
         }
         assert!(matches!(
-            check("0.9.0", |s, _| if s == FEED {
+            check("0.9.1", |s, _| if s == FEED {
                 Some(feed.clone())
             } else {
                 Some(vec![1])
@@ -405,6 +550,6 @@ mod tests {
     #[test]
     #[ignore = "Ověří zveřejněný kanál na GitHubu, bez spuštění instalátoru."]
     fn published() {
-        assert_eq!(check("0.9.0", http::get).unwrap().unwrap().ver, CURRENT)
+        assert_eq!(check("0.9.1", http::get).unwrap().unwrap().ver, CURRENT)
     }
 }

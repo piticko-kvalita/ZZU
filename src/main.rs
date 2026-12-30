@@ -445,6 +445,7 @@ impl App {
         u.set(25, "");
         match id {
             133 => return self.updates.toggle(u),
+            134 => self.updates.retry(u),
             122..=126 => return self.review_action(id),
             103 | 104 | 107..=110 | 113 | 120 | 127 => return self.edu_action(id),
             49 => self.ui.page(5),
@@ -744,7 +745,7 @@ unsafe extern "system" fn proc(h: HWND, msg: u32, w: usize, l: isize) -> isize {
                 InvalidateRect(h, null(), 0);
             }
             if (matches!(id, 1 | 7 | 14 | 27 | 122) && code == 1)
-                || (matches!(id, 5 | 6 | 13 | 15 | 16 | 17 | 19 | 20 | 21 | 40..=49|103|104|107..=110|113|120|123..=127|133)
+                || (matches!(id, 5 | 6 | 13 | 15 | 16 | 17 | 19 | 20 | 21 | 40..=49|103|104|107..=110|113|120|123..=127|133|134)
                     && code == 0)
             {
                 STATE.with(|s| {
@@ -854,6 +855,9 @@ unsafe fn run() -> Result<(), String> {
         .map_err(|_| "Nelze otevřít složku dat ŽZU. Zkontrolujte oprávnění profilu Windows.")?;
     lock.try_lock()
         .map_err(|_| "ŽZU už je spuštěné. Přepněte do otevřeného okna.")?;
+    if aktualizace::installing(&dir) {
+        return Err("Probíhá aktualizace ŽZU. Otevřete aplikaci za chvíli.".into());
+    }
     let mutex = windows_sys::Win32::System::Threading::CreateMutexW(
         null(),
         0,
@@ -862,13 +866,7 @@ unsafe fn run() -> Result<(), String> {
     if mutex.is_null() {
         return Err("Nelze zajistit bezpečné spuštění ŽZU.".into());
     }
-    let setup = windows_sys::Win32::System::Threading::OpenMutexW(
-        0x00100000,
-        0,
-        wide("Local\\ZZU_piticko_kvalita_setup").as_ptr(),
-    );
-    if !setup.is_null() {
-        CloseHandle(setup);
+    if aktualizace::installing(&dir) {
         CloseHandle(mutex);
         return Err("Právě probíhá aktualizace ŽZU. Otevřete aplikaci za chvíli.".into());
     }

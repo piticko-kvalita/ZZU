@@ -63,7 +63,7 @@ Po ukončení ŽZU otevřete pomocí **Win + R** složku `%LOCALAPPDATA%\ZZU`. P
 
 1. Nechte aplikaci zavřenou a zkopírujte nejprve celou složku jinam. V Průzkumníku zapněte zobrazení přípon souborů.
 
-2. Pro návrat o jedno uložení zkopírujte například **events-v1.json.bak** z uložené kopie do pracovní složky pod názvem **events-v1.json**. Tím nahradíte aktuální historii akcí. Pro třídy použijte **classes-v1.json** a pro nastavení výkazů **report-v1.json**.
+2. Pro návrat o jedno uložení zkopírujte například **events-v1.json.bak** z uložené kopie do pracovní složky pod názvem **events-v1.json**. Tím nahradíte aktuální historii akcí. Pro třídy zkopírujte **classes-v1.json.bak** jako **classes-v1.json** a pro nastavení výkazů **report-v1.json.bak** jako **report-v1.json**.
 
 3. Spusťte ŽZU a ověřte školní rok a poslední akci. Pokud soubor zálohy chybí, použijte vlastní dřívější kopii.
 
